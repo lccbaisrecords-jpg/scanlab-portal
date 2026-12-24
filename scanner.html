@@ -1,0 +1,389 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <title>ScanLab Superadmin Scanner</title>
+  <script src="https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.min.js"></script>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: -apple-system, Helvetica, Arial, sans-serif; }
+    body { background: #050b24; color: #f8fafc; min-height: 100vh; padding-bottom: 24px; }
+
+    .header {
+      background: #0a1742; border-bottom: 1px solid #1e3a8a;
+      padding: 12px 14px; display: -webkit-flex; display: flex;
+      -webkit-justify-content: space-between; justify-content: space-between;
+      -webkit-align-items: center; align-items: center;
+    }
+    .header h1 { font-size: 16px; color: #fde047; }
+    .count-badge {
+      background: #16a34a; color: #fff; font-size: 12px; font-weight: bold;
+      padding: 4px 10px; border-radius: 12px;
+    }
+
+    .wrap { max-width: 440px; margin: 0 auto; padding: 12px; }
+    .card {
+      background: #0b163b; border: 1px solid #1e3a8a; border-radius: 12px;
+      padding: 14px; margin-bottom: 12px;
+    }
+    label { display: block; font-size: 12px; color: #93c5fd; margin-bottom: 4px; font-weight: bold; }
+    input, select {
+      width: 100%; background: #13255c; color: #fff; border: 1px solid #2563eb;
+      border-radius: 8px; padding: 11px; font-size: 16px; margin-bottom: 10px;
+      -webkit-appearance: none;
+    }
+
+    .btn {
+      width: 100%; padding: 12px; border: none; border-radius: 9px;
+      font-size: 15px; font-weight: bold; color: #050b24; background: #fde047;
+      text-align: center; display: block; margin-bottom: 8px; cursor: pointer;
+    }
+    .btn-ok { background: #16a34a; color: #fff; }
+    .btn-red { background: #dc2626; color: #fff; }
+    .btn-sec { background: #13255c; border: 1px solid #2563eb; color: #e0f2fe; }
+
+    .row2 { display: -webkit-flex; display: flex; }
+    .col2 { -webkit-flex: 1; flex: 1; }
+    .col2:first-child { margin-right: 8px; }
+
+    .video-wrap {
+      position: relative; width: 100%; background: #000; border-radius: 10px;
+      overflow: hidden; margin-bottom: 10px; display: none;
+    }
+    #camVideo { width: 100%; display: block; }
+    .reticle {
+      position: absolute; top: 50%; left: 50%; width: 180px; height: 180px;
+      margin-left: -90px; margin-top: -90px; border: 3px solid #fde047;
+      border-radius: 12px; pointer-events: none;
+    }
+
+    .status-box {
+      padding: 12px; border-radius: 10px; font-size: 14px; font-weight: bold;
+      text-align: center; margin-bottom: 10px; display: none;
+    }
+    .st-ok { background: #14532d; color: #bbf7d0; border: 1px solid #22c55e; }
+    .st-warn { background: #78350f; color: #fde68a; border: 1px solid #f59e0b; }
+    .st-err { background: #7f1d1d; color: #fecaca; border: 1px solid #ef4444; }
+
+    .recent-item {
+      padding: 8px 0; border-bottom: 1px solid #1e3a8a; font-size: 13px;
+      display: -webkit-flex; display: flex;
+      -webkit-justify-content: space-between; justify-content: space-between;
+    }
+    .recent-item:last-child { border-bottom: none; }
+    .hidden-file { position: absolute; width: 1px; height: 1px; opacity: 0; }
+  </style>
+</head>
+<body>
+  <div class="header">
+    <h1>ScanLab Superadmin</h1>
+    <span id="scanCounter" class="count-badge">0 Scanned</span>
+  </div>
+
+  <div class="wrap">
+    <!-- SUPERADMIN LOGIN -->
+    <div id="authCard" class="card">
+      <label for="pinField">Superadmin ID / Master PIN</label>
+      <input id="pinField" type="password" placeholder="Enter 10023" autocomplete="off">
+      <button class="btn" onclick="unlockScanner()">Unlock Scanner</button>
+      <div id="authErr" style="color:#f87171; font-size:13px; text-align:center;"></div>
+    </div>
+
+    <!-- ACTIVE SCANNER UI -->
+    <div id="scannerUI" style="display:none;">
+      <div class="card">
+        <label for="slotInput">Active Subject / Intrams Slot</label>
+        <input id="slotInput" type="text" value="DAY1 AM IN">
+
+        <div class="row2">
+          <div class="col2">
+            <label for="typeSelect">Entry Type</label>
+            <select id="typeSelect">
+              <option value="Intramurals">Intramurals</option>
+              <option value="Regular Class">Regular Class</option>
+            </select>
+          </div>
+          <div class="col2">
+            <label for="statusSelect">Status</label>
+            <select id="statusSelect">
+              <option value="">Auto (Schedule)</option>
+              <option value="Present">Force Present</option>
+              <option value="Late">Force Late</option>
+            </select>
+          </div>
+        </div>
+      </div>
+
+      <div id="statusBox" class="status-box"></div>
+
+      <div class="card">
+        <div id="videoWrap" class="video-wrap">
+          <video id="camVideo" autoplay playsinline webkit-playsinline muted></video>
+          <div class="reticle"></div>
+        </div>
+        <canvas id="workCanvas" style="display:none;"></canvas>
+
+        <button id="btnCamStart" class="btn btn-ok" onclick="startLiveCam()">Start Live QR Camera</button>
+        <button id="btnCamStop" class="btn btn-red" style="display:none;" onclick="stopLiveCam()">Stop Camera</button>
+
+        <label class="btn btn-sec" style="margin-bottom:10px;">
+          Snap Photo to Decode QR (Fallback)
+          <input id="snapInput" class="hidden-file" type="file" accept="image/*" capture="environment" onchange="decodeFromPhoto(this)">
+        </label>
+
+        <label for="manualId">Or Type Student ID</label>
+        <div class="row2">
+          <div class="col2" style="-webkit-flex:2; flex:2;">
+            <input id="manualId" type="text" placeholder="Student ID" style="margin-bottom:0;">
+          </div>
+          <div class="col2">
+            <button class="btn" style="margin-bottom:0;" onclick="submitManual()">Log</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="card">
+        <label style="margin-bottom:8px;">Recent Scans This Session</label>
+        <div id="recentList" style="color:#93c5fd; font-size:13px;">Waiting for first scan...</div>
+      </div>
+
+      <button class="btn btn-sec" onclick="lockScanner()">Lock Scanner</button>
+    </div>
+  </div>
+
+<script>
+  var API_URL = "https://script.google.com/macros/s/AKfycbzCWHoIaKYxdL-Kf-BU9NSLNLjXwvYS_eVlySW9UXKLV2LYeeww1GsHSAKlTAhQRBz3/exec";
+  var AUTH_PIN = "";
+  var streamObj = null;
+  var scanTimer = null;
+  var isSubmitting = false;
+  var lastCode = "";
+  var lastTime = 0;
+  var sessionCount = 0;
+  var recentItems = [];
+  var audioCtx = null;
+
+  function apiPost(payload, onOk, onErr) {
+    fetch(API_URL, {
+      method: "POST",
+      headers: { "Content-Type": "text/plain;charset=utf-8" },
+      body: JSON.stringify(payload),
+      redirect: "follow"
+    }).then(function (resp) {
+      return resp.json();
+    }).then(function (data) {
+      if (onOk) onOk(data);
+    }).catch(function (err) {
+      if (onErr) onErr(err);
+    });
+  }
+
+  function playBeep(isOk) {
+    try {
+      var Ctx = window.AudioContext || window.webkitAudioContext;
+      if (!Ctx) return;
+      if (!audioCtx) audioCtx = new Ctx();
+      if (audioCtx.state === "suspended") audioCtx.resume();
+      var osc = audioCtx.createOscillator();
+      var gain = audioCtx.createGain();
+      osc.type = "sine";
+      osc.frequency.value = isOk ? 880 : 320;
+      gain.gain.value = 0.15;
+      osc.connect(gain);
+      gain.connect(audioCtx.destination);
+      osc.start(0);
+      osc.stop(audioCtx.currentTime + 0.12);
+    } catch (e) {}
+  }
+
+  function setStatus(msg, cls) {
+    var box = document.getElementById("statusBox");
+    box.className = "status-box " + cls;
+    box.textContent = msg;
+    box.style.display = "block";
+  }
+
+  function unlockScanner() {
+    var pin = document.getElementById("pinField").value.replace(/^\s+|\s+$/g, "");
+    if (!pin) return;
+    document.getElementById("authErr").textContent = "Verifying...";
+
+    apiPost({ action: "verifyAdminAuth", pin: pin }, function (res) {
+      if (!res || !res.success || res.role !== "SUPERADMIN") {
+        document.getElementById("authErr").textContent = "Superadmin ID (10023) required.";
+        return;
+      }
+      AUTH_PIN = pin;
+      document.getElementById("authCard").style.display = "none";
+      document.getElementById("scannerUI").style.display = "block";
+      loadActiveSlot();
+    }, function (err) {
+      document.getElementById("authErr").textContent = "Network error: " + err.message;
+    });
+  }
+
+  function lockScanner() {
+    stopLiveCam();
+    AUTH_PIN = "";
+    document.getElementById("pinField").value = "";
+    document.getElementById("scannerUI").style.display = "none";
+    document.getElementById("authCard").style.display = "block";
+  }
+
+  function loadActiveSlot() {
+    apiPost({ action: "getPortalConfig" }, function (res) {
+      if (res && res.success && res.activeSlot && res.activeSlot.slotCode) {
+        document.getElementById("slotInput").value = res.activeSlot.slotCode;
+      }
+    });
+  }
+
+  function startLiveCam() {
+    playBeep(true);
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+      setStatus("Live video unavailable. Use 'Snap Photo' below.", "st-warn");
+      return;
+    }
+
+    navigator.mediaDevices.getUserMedia({
+      video: { facingMode: "environment", width: { ideal: 640 }, height: { ideal: 480 } },
+      audio: false
+    }).then(function (stream) {
+      streamObj = stream;
+      var v = document.getElementById("camVideo");
+      v.srcObject = stream;
+      v.setAttribute("playsinline", "true");
+      v.setAttribute("webkit-playsinline", "true");
+      v.play();
+      document.getElementById("videoWrap").style.display = "block";
+      document.getElementById("btnCamStart").style.display = "none";
+      document.getElementById("btnCamStop").style.display = "block";
+      setStatus("Camera active — point at Student ID QR", "st-ok");
+      scanTimer = setInterval(tickScan, 260);
+    }).catch(function (err) {
+      setStatus("Camera error (" + (err && err.name ? err.name : "blocked") + "). Tap Allow or use Snap Photo.", "st-warn");
+    });
+  }
+
+  function stopLiveCam() {
+    if (scanTimer) { clearInterval(scanTimer); scanTimer = null; }
+    if (streamObj) {
+      var tracks = streamObj.getTracks();
+      for (var i = 0; i < tracks.length; i++) tracks[i].stop();
+      streamObj = null;
+    }
+    document.getElementById("videoWrap").style.display = "none";
+    document.getElementById("btnCamStart").style.display = "block";
+    document.getElementById("btnCamStop").style.display = "none";
+  }
+
+  function tickScan() {
+    if (isSubmitting) return;
+    var v = document.getElementById("camVideo");
+    if (!v || v.readyState < 2 || !v.videoWidth) return;
+
+    var canvas = document.getElementById("workCanvas");
+    var w = 320;
+    var h = Math.round((v.videoHeight / v.videoWidth) * w);
+    canvas.width = w; canvas.height = h;
+    var ctx = canvas.getContext("2d");
+    ctx.drawImage(v, 0, 0, w, h);
+    var imgData = ctx.getImageData(0, 0, w, h);
+    var result = jsQR(imgData.data, w, h, { inversionAttempts: "dontInvert" });
+
+    if (result && result.data) {
+      handleDecodedId(result.data);
+    }
+  }
+
+  function decodeFromPhoto(input) {
+    var file = input.files && input.files[0];
+    if (!file) return;
+    setStatus("Decoding QR photo...", "st-warn");
+    var reader = new FileReader();
+    reader.onload = function (ev) {
+      var img = new Image();
+      img.onload = function () {
+        var canvas = document.getElementById("workCanvas");
+        var ratio = Math.min(1, 640 / Math.max(img.width, img.height));
+        var w = Math.round(img.width * ratio);
+        var h = Math.round(img.height * ratio);
+        canvas.width = w; canvas.height = h;
+        var ctx = canvas.getContext("2d");
+        ctx.drawImage(img, 0, 0, w, h);
+        var imgData = ctx.getImageData(0, 0, w, h);
+        var result = jsQR(imgData.data, w, h, { inversionAttempts: "attemptBoth" });
+        input.value = "";
+        if (result && result.data) handleDecodedId(result.data);
+        else setStatus("No QR found in photo. Try again.", "st-err");
+      };
+      img.src = ev.target.result;
+    };
+    reader.readAsDataURL(file);
+  }
+
+  function submitManual() {
+    var val = document.getElementById("manualId").value.replace(/^\s+|\s+$/g, "");
+    if (!val) return;
+    document.getElementById("manualId").value = "";
+    handleDecodedId(val);
+  }
+
+  function handleDecodedId(rawCode) {
+    var code = String(rawCode || "").replace(/^\s+|\s+$/g, "");
+    if (!code) return;
+    var now = Date.now();
+    if (code === lastCode && (now - lastTime) < 3000) return;
+
+    lastCode = code;
+    lastTime = now;
+    isSubmitting = true;
+    playBeep(true);
+    setStatus("Logging " + code + "...", "st-warn");
+
+    apiPost({
+      action: "superadminMobileScan",
+      authPin: AUTH_PIN,
+      studentId: code,
+      slot: document.getElementById("slotInput").value.replace(/^\s+|\s+$/g, ""),
+      entryType: document.getElementById("typeSelect").value,
+      forcedStatus: document.getElementById("statusSelect").value
+    }, function (res) {
+      isSubmitting = false;
+      if (!res || !res.success) {
+        playBeep(false);
+        setStatus((res && res.error) || "Failed to log.", "st-err");
+        return;
+      }
+      if (res.duplicate) {
+        setStatus("DUPLICATE: " + res.studentName + " (" + res.status + ")", "st-warn");
+      } else {
+        sessionCount++;
+        document.getElementById("scanCounter").textContent = sessionCount + " Scanned";
+        setStatus("LOGGED: " + res.studentName + " • " + res.status, "st-ok");
+        prependRecent(code, res.studentName, res.status);
+      }
+    }, function (err) {
+      isSubmitting = false;
+      playBeep(false);
+      setStatus("Network error: " + err.message, "st-err");
+    });
+  }
+
+  function prependRecent(id, name, status) {
+    recentItems.unshift({ id: id, name: name, status: status });
+    if (recentItems.length > 10) recentItems.pop();
+    var html = "";
+    for (var i = 0; i < recentItems.length; i++) {
+      var it = recentItems[i];
+      html += '<div class="recent-item">' +
+                '<span><strong>' + it.name + '</strong> (' + it.id + ')</span>' +
+                '<span style="color:#4ade80; font-weight:bold;">' + it.status + '</span>' +
+              '</div>';
+    }
+    document.getElementById("recentList").innerHTML = html;
+  }
+</script>
+</body>
+</html>

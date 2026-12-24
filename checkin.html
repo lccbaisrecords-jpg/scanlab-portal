@@ -1,0 +1,567 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+  <title>THE LA CO GAMES MMXXVI — DLSIT Attendance</title>
+  <script src="https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.min.js"></script>
+  <style>
+    :root {
+      --cyan: #22d3ee;
+      --gold: #fde047;
+      --card: rgba(8, 19, 52, 0.88);
+      --card2: rgba(15, 33, 82, 0.88);
+      --border: rgba(34, 211, 238, 0.3);
+      --text: #f8fafc;
+      --muted: #93c5fd;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; }
+    body {
+      min-height: 100vh; color: var(--text); padding-bottom: 36px;
+      background:
+        radial-gradient(circle at 50% 0%, rgba(34, 211, 238, 0.32) 0%, transparent 48%),
+        radial-gradient(circle at 85% 90%, rgba(14, 165, 233, 0.28) 0%, transparent 50%),
+        linear-gradient(180deg, #050a24 0%, #091c52 52%, #063864 100%);
+    }
+
+    .hero {
+      text-align: center; padding: 20px 16px 16px;
+      border-bottom: 1px solid rgba(34, 211, 238, 0.25);
+      background: linear-gradient(180deg, rgba(4,9,30,0.85), rgba(9,28,82,0.55));
+    }
+    .hero-logo {
+      display: none; margin: 0 auto 8px; max-height: 82px; max-width: 80%;
+      object-fit: contain;
+      filter: drop-shadow(0 4px 16px rgba(34, 211, 238, 0.5));
+    }
+    .hero-org {
+      font-size: 10px; font-weight: 800; letter-spacing: .16em;
+      color: #bae6fd; text-transform: uppercase;
+    }
+    .hero-title {
+      margin-top: 4px; font-size: 27px; font-weight: 900; font-style: italic;
+      letter-spacing: .04em; line-height: 1.05;
+      color: var(--gold);
+      text-shadow: 0 3px 0 #1e3a8a, 0 0 22px rgba(34, 211, 238, 0.55);
+    }
+    .hero-sub {
+      font-size: 14px; font-weight: 900; letter-spacing: .15em;
+      color: var(--cyan); text-shadow: 0 0 12px rgba(34, 211, 238, 0.55);
+    }
+    .hero-date {
+      display: inline-block; margin-top: 7px; padding: 3px 12px; border-radius: 999px;
+      font-size: 10px; font-weight: 800; letter-spacing: .1em;
+      background: rgba(253, 224, 71, 0.14); border: 1px solid rgba(253, 224, 71, 0.45); color: var(--gold);
+    }
+
+    .tabs {
+      display: flex; background: rgba(5, 11, 36, 0.92);
+      border-bottom: 1px solid var(--border); position: sticky; top: 0; z-index: 20;
+    }
+    .tab {
+      flex: 1; padding: 13px 8px; text-align: center; font-weight: 800; font-size: 13px;
+      letter-spacing: .03em; color: var(--muted); background: transparent;
+      border: none; border-bottom: 3px solid transparent; cursor: pointer;
+    }
+    .tab.active { color: var(--gold); border-bottom-color: var(--gold); }
+
+    .wrap { max-width: 460px; margin: 0 auto; padding: 16px; }
+    .pane { display: none; }
+    .pane.active { display: block; }
+
+    .card {
+      background: var(--card); border: 1px solid var(--border);
+      border-radius: 16px; padding: 18px; margin-bottom: 14px;
+      box-shadow: 0 14px 36px rgba(0, 0, 0, 0.4);
+      backdrop-filter: blur(8px);
+    }
+    .card h2 {
+      font-size: 15px; font-weight: 800; letter-spacing: .03em;
+      color: var(--gold); text-transform: uppercase; margin-bottom: 10px;
+    }
+    label { display: block; font-size: 12px; color: #bae6fd; margin-bottom: 5px; font-weight: 700; }
+    input[type="text"] {
+      width: 100%; background: var(--card2); color: #fff; border: 1px solid var(--border);
+      border-radius: 11px; padding: 13px; font-size: 16px; font-weight: 700;
+      outline: none; margin-bottom: 12px;
+    }
+    input[type="text"]:focus { border-color: var(--gold); box-shadow: 0 0 0 2px rgba(253,224,71,0.22); }
+
+    .btn {
+      width: 100%; padding: 13px; border-radius: 11px; border: none;
+      font-size: 14px; font-weight: 800; letter-spacing: .04em; text-transform: uppercase;
+      color: #050b24; background: linear-gradient(135deg, #fde047, #facc15);
+      cursor: pointer; display: block; text-align: center; margin-top: 6px;
+      box-shadow: 0 6px 20px rgba(250, 204, 21, 0.28);
+    }
+    .btn-cyan {
+      color: #041024; background: linear-gradient(135deg, #38bdf8, #22d3ee);
+      box-shadow: 0 6px 20px rgba(34, 211, 238, 0.25);
+    }
+    .btn-ok {
+      color: #fff; background: linear-gradient(135deg, #16a34a, #22c55e);
+      box-shadow: 0 6px 20px rgba(34, 197, 94, 0.3);
+    }
+    .btn-sec {
+      color: #e0f2fe; background: rgba(15, 33, 82, 0.9);
+      border: 1px solid var(--border); box-shadow: none;
+    }
+    .btn:disabled { opacity: 0.45; box-shadow: none; }
+
+    .cam-box {
+      position: relative; width: 100%; border-radius: 12px; overflow: hidden;
+      background: #000; margin: 10px 0; min-height: 240px; display: none;
+    }
+    .cam-box video { width: 100%; display: block; object-fit: cover; }
+    .scan-frame {
+      position: absolute; top: 50%; left: 50%; width: 66%; height: 66%;
+      transform: translate(-50%, -50%); border: 3px solid var(--gold);
+      border-radius: 14px; box-shadow: 0 0 0 9999px rgba(0,0,0,0.45); pointer-events: none;
+    }
+
+    .alert {
+      padding: 11px 13px; border-radius: 10px; font-size: 13px; font-weight: 700;
+      margin: 10px 0; display: none; line-height: 1.4;
+    }
+    .alert-ok { background: rgba(34,197,94,0.18); border: 1px solid rgba(34,197,94,0.55); color: #86efac; }
+    .alert-err { background: rgba(239,68,68,0.18); border: 1px solid rgba(239,68,68,0.55); color: #fca5a5; }
+    .alert-info { background: rgba(34,211,238,0.15); border: 1px solid rgba(34,211,238,0.45); color: #bae6fd; }
+
+    .selfie-preview {
+      width: 170px; height: 170px; border-radius: 50%; object-fit: cover;
+      border: 3px solid var(--gold); box-shadow: 0 0 24px rgba(34,211,238,0.4);
+      display: none; margin: 12px auto;
+    }
+    .receipt {
+      text-align: center; padding: 20px 14px;
+      background: linear-gradient(160deg, rgba(14,165,233,0.22), rgba(5,11,36,0.94));
+      border: 2px solid var(--gold); border-radius: 16px; display: none;
+      box-shadow: 0 14px 40px rgba(0,212,255,0.25);
+    }
+    .receipt h3 { color: var(--gold); font-size: 20px; font-weight: 900; letter-spacing: .05em; }
+
+    .kpi-grid { display: flex; flex-wrap: wrap; margin: 0 -4px 10px -4px; }
+    .kpi { width: 50%; padding: 4px; }
+    .kpi-inner {
+      background: var(--card2); border: 1px solid var(--border); border-radius: 12px;
+      padding: 12px; text-align: center;
+    }
+    .kpi-label { font-size: 10px; font-weight: 800; color: #bae6fd; text-transform: uppercase; letter-spacing: .06em; }
+    .kpi-num { font-size: 24px; font-weight: 900; margin-top: 3px; }
+
+    .slot-item {
+      display: flex; justify-content: space-between; align-items: center;
+      padding: 11px 0; border-bottom: 1px solid rgba(34,211,238,0.16);
+    }
+    .slot-item:last-child { border-bottom: none; }
+    .pill {
+      font-size: 11px; font-weight: 800; padding: 4px 10px; border-radius: 999px; text-transform: uppercase;
+    }
+    .pill-present { background: rgba(34,197,94,0.2); color: #4ade80; border: 1px solid rgba(34,197,94,0.45); }
+    .pill-late { background: rgba(245,158,11,0.2); color: #fbbf24; border: 1px solid rgba(245,158,11,0.45); }
+    .pill-absent { background: rgba(239,68,68,0.2); color: #f87171; border: 1px solid rgba(239,68,68,0.45); }
+    .pill-upcoming { background: rgba(148,163,184,0.16); color: #cbd5e1; }
+
+    .hidden-input { position: absolute; width: 1px; height: 1px; opacity: 0; pointer-events: none; }
+    .footer-tag {
+      text-align: center; margin-top: 18px; font-size: 11px; font-weight: 800;
+      letter-spacing: .12em; color: rgba(186, 230, 253, 0.72);
+    }
+  </style>
+</head>
+<body>
+  <header class="hero">
+    <img id="heroLogo" class="hero-logo" src="" alt="Event Logo">
+    <div class="hero-org">La Consolacion College - Bais • DLSIT</div>
+    <div class="hero-title">THE LA CO GAMES</div>
+    <div class="hero-sub">MMXXVI • ATTENDANCE</div>
+    <div class="hero-date">JANUARY 4–8, 2027 • BAIS GROUNDS</div>
+  </header>
+
+  <div class="tabs">
+    <button class="tab active" onclick="openTab('checkin', this)">Check In</button>
+    <button class="tab" onclick="openTab('records', this)">My Attendance</button>
+  </div>
+
+  <div class="wrap">
+    <!-- TAB 1: CHECK-IN -->
+    <div id="pane-checkin" class="pane active">
+      <div id="step1Card" class="card">
+        <h2>Scan Live Lobby TV QR</h2>
+        <p style="font-size:12px; color:#bae6fd; margin-bottom:10px; line-height:1.45;">
+          Tap below to scan the rotating QR on the Lobby TV, or point your phone's regular Camera app at the TV screen.
+        </p>
+
+        <div id="camBox" class="cam-box">
+          <video id="qrVideo" autoplay playsinline webkit-playsinline muted></video>
+          <div class="scan-frame"></div>
+        </div>
+        <canvas id="qrWorkCanvas" style="display:none;"></canvas>
+
+        <button id="btnStartQr" class="btn" onclick="startQrCamera()">Open Live QR Scanner</button>
+        <button id="btnStopQr" class="btn btn-sec" style="display:none;" onclick="stopQrCamera()">Stop Camera</button>
+
+        <label class="btn btn-sec" style="margin-top:8px;">
+          Snap Photo of TV QR (Fallback)
+          <input id="qrPhotoFallback" class="hidden-input" type="file" accept="image/*" capture="environment" onchange="decodeQrFromFile(this)">
+        </label>
+
+        <div id="step1Msg" class="alert"></div>
+      </div>
+
+      <div id="step2Card" class="card" style="display:none;">
+        <h2>Verify Identity &amp; Live Selfie</h2>
+        <div id="ticketBanner" class="alert alert-ok" style="display:block;"></div>
+
+        <label for="inpStudentId">Student ID Number</label>
+        <input id="inpStudentId" type="text" placeholder="Enter your Student ID" autocomplete="off">
+
+        <label class="btn btn-cyan" style="margin-bottom:8px;">
+          Snap Live Selfie (Front Camera)
+          <input id="selfieInput" class="hidden-input" type="file" accept="image/*" capture="user" onchange="handleSelfieCapture(this)">
+        </label>
+        <img id="selfiePreview" class="selfie-preview" alt="Selfie Preview">
+
+        <button id="btnSubmitCheckin" class="btn btn-ok" onclick="submitCheckin()" disabled>Submit Attendance</button>
+        <button class="btn btn-sec" onclick="resetCheckin()">Re-Scan Live QR</button>
+        <div id="step2Msg" class="alert"></div>
+      </div>
+
+      <div id="receiptCard" class="receipt">
+        <h3>ATTENDANCE VERIFIED!</h3>
+        <img id="receiptPhoto" class="selfie-preview" style="display:block;" alt="Verified">
+        <div id="receiptName" style="font-size:19px; font-weight:900; color:#fff;"></div>
+        <div id="receiptMeta" style="font-size:13px; color:#22d3ee; font-weight:800; margin-top:4px;"></div>
+        <div id="receiptTime" style="font-size:12px; color:#bae6fd; margin-top:6px;"></div>
+        <button class="btn" style="margin-top:14px;" onclick="viewMyRecordsAfterCheckin()">View My Intrams Record</button>
+      </div>
+    </div>
+
+    <!-- TAB 2: PERSONAL ATTENDANCE -->
+    <div id="pane-records" class="pane">
+      <div class="card">
+        <h2>My La Co Games Record</h2>
+        <label for="portalStudentId">Student ID Number</label>
+        <input id="portalStudentId" type="text" placeholder="Enter your Student ID">
+        <button class="btn" onclick="loadStudentPortal()">Check My Attendance</button>
+        <div id="portalMsg" class="alert"></div>
+      </div>
+
+      <div id="portalResult" style="display:none;">
+        <div class="card">
+          <div id="pStudentName" style="font-size:18px; font-weight:900; color:var(--gold);"></div>
+          <div id="pStudentCourse" style="font-size:12px; color:#bae6fd; margin-bottom:12px;"></div>
+          <div class="kpi-grid">
+            <div class="kpi"><div class="kpi-inner"><div class="kpi-label">Present</div><div id="pPresent" class="kpi-num" style="color:#4ade80;">0</div></div></div>
+            <div class="kpi"><div class="kpi-inner"><div class="kpi-label">Late</div><div id="pLate" class="kpi-num" style="color:#fbbf24;">0</div></div></div>
+            <div class="kpi"><div class="kpi-inner"><div class="kpi-label">Absent</div><div id="pAbsent" class="kpi-num" style="color:#f87171;">0</div></div></div>
+            <div class="kpi"><div class="kpi-inner"><div class="kpi-label">Est. Fines</div><div id="pFine" class="kpi-num" style="color:#fde047;">₱0</div></div></div>
+          </div>
+        </div>
+
+        <div class="card">
+          <h2>Intramurals Checklist</h2>
+          <div id="pChecklist"></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="footer-tag">#experienceLCC • DLSIT SCANLAB PORTAL</div>
+  </div>
+
+<script>
+  const API_URL = "https://script.google.com/macros/s/AKfycbzCWHoIaKYxdL-Kf-BU9NSLNLjXwvYS_eVlySW9UXKLV2LYeeww1GsHSAKlTAhQRBz3/exec";
+
+  let camStream = null;
+  let scanLoopTimer = null;
+  let activeTicketId = "";
+  let selfieBase64 = "";
+
+  // CORS-safe POST to Google Apps Script (text/plain avoids OPTIONS preflight)
+  async function apiPost(payload) {
+    const resp = await fetch(API_URL, {
+      method: "POST",
+      headers: { "Content-Type": "text/plain;charset=utf-8" },
+      body: JSON.stringify(payload),
+      redirect: "follow"
+    });
+    return await resp.json();
+  }
+
+  function getDeviceId() {
+    let id = "";
+    try { id = localStorage.getItem("scanlab_device_id") || ""; } catch (e) {}
+    if (!id) {
+      id = "DEV-" + Date.now().toString(36) + "-" + Math.random().toString(36).slice(2, 10);
+      try { localStorage.setItem("scanlab_device_id", id); } catch (e) {}
+    }
+    return id;
+  }
+
+  function loadSavedStudentId() {
+    try {
+      const saved = localStorage.getItem("scanlab_student_id") || "";
+      if (saved) {
+        document.getElementById("inpStudentId").value = saved;
+        document.getElementById("portalStudentId").value = saved;
+      }
+    } catch (e) {}
+  }
+
+  function openTab(name, btn) {
+    stopQrCamera();
+    document.querySelectorAll(".pane").forEach(p => p.classList.remove("active"));
+    document.querySelectorAll(".tab").forEach(t => t.classList.remove("active"));
+    document.getElementById("pane-" + name).classList.add("active");
+    if (btn) btn.classList.add("active");
+  }
+
+  function showAlert(id, msg, type) {
+    const el = document.getElementById(id);
+    el.className = "alert alert-" + (type || "info");
+    el.textContent = msg;
+    el.style.display = msg ? "block" : "none";
+  }
+
+  function startQrCamera() {
+    showAlert("step1Msg", "", "info");
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+      showAlert("step1Msg", "Live camera not supported on this browser. Use 'Snap Photo of TV QR' below.", "err");
+      return;
+    }
+    navigator.mediaDevices.getUserMedia({
+      video: { facingMode: "environment", width: { ideal: 640 }, height: { ideal: 480 } },
+      audio: false
+    }).then(stream => {
+      camStream = stream;
+      const video = document.getElementById("qrVideo");
+      video.srcObject = stream;
+      video.setAttribute("playsinline", "true");
+      video.play();
+      document.getElementById("camBox").style.display = "block";
+      document.getElementById("btnStartQr").style.display = "none";
+      document.getElementById("btnStopQr").style.display = "block";
+      scanLoopTimer = setInterval(scanVideoFrame, 220);
+    }).catch(err => {
+      showAlert("step1Msg", "Camera permission denied (" + err.name + "). Allow camera access or use 'Snap Photo'.", "err");
+    });
+  }
+
+  function stopQrCamera() {
+    if (scanLoopTimer) { clearInterval(scanLoopTimer); scanLoopTimer = null; }
+    if (camStream) {
+      camStream.getTracks().forEach(t => t.stop());
+      camStream = null;
+    }
+    document.getElementById("camBox").style.display = "none";
+    document.getElementById("btnStartQr").style.display = "block";
+    document.getElementById("btnStopQr").style.display = "none";
+  }
+
+  function scanVideoFrame() {
+    const video = document.getElementById("qrVideo");
+    if (!video || video.readyState < 2 || !video.videoWidth) return;
+    const canvas = document.getElementById("qrWorkCanvas");
+    const w = Math.min(480, video.videoWidth);
+    const h = Math.round((video.videoHeight / video.videoWidth) * w);
+    canvas.width = w; canvas.height = h;
+    const ctx = canvas.getContext("2d");
+    ctx.drawImage(video, 0, 0, w, h);
+    const imgData = ctx.getImageData(0, 0, w, h);
+    const code = jsQR(imgData.data, w, h, { inversionAttempts: "dontInvert" });
+    if (code && code.data) {
+      stopQrCamera();
+      verifyQrPayload(code.data);
+    }
+  }
+
+  function decodeQrFromFile(input) {
+    const file = input.files && input.files[0];
+    if (!file) return;
+    showAlert("step1Msg", "Reading QR from photo...", "info");
+    const reader = new FileReader();
+    reader.onload = ev => {
+      const img = new Image();
+      img.onload = () => {
+        const canvas = document.getElementById("qrWorkCanvas");
+        const ratio = Math.min(1, 720 / Math.max(img.width, img.height));
+        const w = Math.round(img.width * ratio);
+        const h = Math.round(img.height * ratio);
+        canvas.width = w; canvas.height = h;
+        const ctx = canvas.getContext("2d");
+        ctx.drawImage(img, 0, 0, w, h);
+        const imgData = ctx.getImageData(0, 0, w, h);
+        const code = jsQR(imgData.data, w, h, { inversionAttempts: "attemptBoth" });
+        input.value = "";
+        if (code && code.data) verifyQrPayload(code.data);
+        else showAlert("step1Msg", "Could not read QR. Move closer to the TV and try again.", "err");
+      };
+      img.src = ev.target.result;
+    };
+    reader.readAsDataURL(file);
+  }
+
+  async function verifyQrPayload(qrData) {
+    showAlert("step1Msg", "Verifying live Lobby TV QR token...", "info");
+    try {
+      const res = await apiPost({ action: "verifyRotatingQr", qrPayload: qrData, deviceId: getDeviceId() });
+      if (!res || !res.success) {
+        showAlert("step1Msg", (res && res.error) || "QR expired. Scan the Lobby TV again.", "err");
+        return;
+      }
+      activeTicketId = res.ticketId;
+      document.getElementById("step1Card").style.display = "none";
+      document.getElementById("step2Card").style.display = "block";
+      document.getElementById("ticketBanner").textContent = "LIVE QR VERIFIED • " + res.slot + " — Snap your selfie now!";
+      updateSubmitReady();
+    } catch (err) {
+      showAlert("step1Msg", "Network error: " + err.message, "err");
+    }
+  }
+
+  function handleSelfieCapture(input) {
+    const file = input.files && input.files[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = ev => {
+      const img = new Image();
+      img.onload = () => {
+        const side = Math.min(img.width, img.height);
+        const sx = Math.floor((img.width - side) / 2);
+        const sy = Math.floor((img.height - side) / 2);
+        const canvas = document.createElement("canvas");
+        canvas.width = 420; canvas.height = 420;
+        canvas.getContext("2d").drawImage(img, sx, sy, side, side, 0, 0, 420, 420);
+        selfieBase64 = canvas.toDataURL("image/jpeg", 0.78);
+        const prev = document.getElementById("selfiePreview");
+        prev.src = selfieBase64;
+        prev.style.display = "block";
+        updateSubmitReady();
+      };
+      img.src = ev.target.result;
+    };
+    reader.readAsDataURL(file);
+  }
+
+  document.getElementById("inpStudentId").addEventListener("input", updateSubmitReady);
+
+  function updateSubmitReady() {
+    const sid = document.getElementById("inpStudentId").value.trim();
+    document.getElementById("btnSubmitCheckin").disabled = !(sid && selfieBase64 && activeTicketId);
+  }
+
+  async function submitCheckin() {
+    const sid = document.getElementById("inpStudentId").value.trim();
+    if (!sid || !selfieBase64) return;
+    try { localStorage.setItem("scanlab_student_id", sid); } catch (e) {}
+
+    const btn = document.getElementById("btnSubmitCheckin");
+    btn.disabled = true;
+    btn.textContent = "Submitting...";
+    showAlert("step2Msg", "", "info");
+
+    try {
+      const res = await apiPost({
+        action: "submitStudentCheckin",
+        studentId: sid,
+        deviceId: getDeviceId(),
+        ticketId: activeTicketId,
+        selfieBase64: selfieBase64
+      });
+      btn.textContent = "Submit Attendance";
+      if (!res || !res.success) {
+        btn.disabled = false;
+        showAlert("step2Msg", (res && res.error) || "Submission failed.", "err");
+        return;
+      }
+      document.getElementById("step2Card").style.display = "none";
+      document.getElementById("receiptCard").style.display = "block";
+      document.getElementById("receiptPhoto").src = selfieBase64;
+      document.getElementById("receiptName").textContent = res.student.name;
+      document.getElementById("receiptMeta").textContent = res.student.id + " • " + res.slot + " (" + res.status.toUpperCase() + ")";
+      document.getElementById("receiptTime").textContent = "Logged at " + res.timestamp;
+      document.getElementById("portalStudentId").value = res.student.id;
+    } catch (err) {
+      btn.disabled = false;
+      btn.textContent = "Submit Attendance";
+      showAlert("step2Msg", "Upload failed: " + err.message, "err");
+    }
+  }
+
+  function resetCheckin() {
+    activeTicketId = ""; selfieBase64 = "";
+    document.getElementById("selfiePreview").style.display = "none";
+    document.getElementById("step2Card").style.display = "none";
+    document.getElementById("receiptCard").style.display = "none";
+    document.getElementById("step1Card").style.display = "block";
+    showAlert("step1Msg", "", "info");
+    showAlert("step2Msg", "", "info");
+  }
+
+  function viewMyRecordsAfterCheckin() {
+    openTab("records", document.querySelectorAll(".tab")[1]);
+    loadStudentPortal();
+  }
+
+  async function loadStudentPortal() {
+    const sid = document.getElementById("portalStudentId").value.trim();
+    if (!sid) return showAlert("portalMsg", "Please enter your Student ID.", "err");
+    try { localStorage.setItem("scanlab_student_id", sid); } catch (e) {}
+    showAlert("portalMsg", "Loading your records...", "info");
+
+    try {
+      const res = await apiPost({ action: "getStudentPortal", studentId: sid });
+      if (!res || !res.success) {
+        document.getElementById("portalResult").style.display = "none";
+        showAlert("portalMsg", (res && res.error) || "Student not found.", "err");
+        return;
+      }
+      showAlert("portalMsg", "", "info");
+      document.getElementById("portalResult").style.display = "block";
+      document.getElementById("pStudentName").textContent = res.student.name;
+      document.getElementById("pStudentCourse").textContent = res.student.id + " • " + res.student.courseYear;
+      document.getElementById("pPresent").textContent = res.summary.present;
+      document.getElementById("pLate").textContent = res.summary.late;
+      document.getElementById("pAbsent").textContent = res.summary.absent;
+      document.getElementById("pFine").textContent = "₱" + res.summary.estimatedFine;
+
+      const html = (res.checklist || []).map(item => {
+        const st = (item.status || "Upcoming").toLowerCase();
+        const cls = st.includes("present") ? "pill-present" :
+                    (st.includes("late") ? "pill-late" :
+                    (st.includes("absent") ? "pill-absent" : "pill-upcoming"));
+        return `<div class="slot-item">
+          <div>
+            <div style="font-weight:800; font-size:13px; color:#fff;">${item.slotCode}</div>
+            <div style="font-size:11px; color:#93c5fd;">${item.eventDate} • ${item.timeWindow}${item.timestamp ? " • " + item.timestamp.split(" ")[1] : ""}</div>
+          </div>
+          <span class="pill ${cls}">${item.status}</span>
+        </div>`;
+      }).join("");
+      document.getElementById("pChecklist").innerHTML = html || '<div style="color:#93c5fd; font-size:13px;">No Intrams sessions scheduled yet.</div>';
+    } catch (err) {
+      showAlert("portalMsg", "Network error: " + err.message, "err");
+    }
+  }
+
+  // Boot: load Event Logo + Student ID + auto-verify URL ?t=... token
+  loadSavedStudentId();
+  apiPost({ action: "getPortalConfig" }).then(cfg => {
+    if (cfg && cfg.success && cfg.eventLogoUrl) {
+      const logo = document.getElementById("heroLogo");
+      logo.src = cfg.eventLogoUrl;
+      logo.style.display = "block";
+    }
+  }).catch(() => {});
+
+  const urlParams = new URLSearchParams(window.location.search);
+  const urlToken = (urlParams.get("t") || "").trim();
+  if (urlToken) {
+    verifyQrPayload(urlToken);
+    if (window.history && window.history.replaceState) {
+      window.history.replaceState({}, document.title, window.location.pathname);
+    }
+  }
+</script>
+</body>
+</html>
