@@ -190,6 +190,16 @@
         <div id="brMeta" class="br-meta">Point camera at Student ID QR or Barcode</div>
       </div>
 
+      <!-- MISPRINTED CODE QUICK-LINKER (ONLY SHOWS IF UNREGISTERED CODE IS SCANNED) -->
+      <div id="linkCard" class="card" style="display:none; border-color:#f59e0b; background:#1c1917;">
+        <div style="font-size:12px; font-weight:bold; color:#fde047; margin-bottom:6px;">
+          Misprinted Code: <span id="linkBadCode"></span> — Tap student to bind permanently:
+        </div>
+        <input id="linkSearch" type="text" placeholder="Type student last name..." oninput="renderMobileLinkList()" style="margin-bottom:6px;">
+        <div id="linkCandidates"></div>
+        <button class="btn btn-sec btn-sm" style="margin-top:6px;" onclick="closeLinkCard()">Dismiss</button>
+      </div>
+
       <!-- CAMERA & SCAN CARD -->
       <div class="card">
         <label class="toggle-bar" for="chkContinuous">
@@ -255,8 +265,10 @@
   var LS_LOGGED = "scanlab_logged_today_v1";
 
   var AUTH_PIN = "";
+  var rosterList = [];
   var rosterByKey = {};
   var rosterCount = 0;
+  var pendingLinkBadCode = "";
   var cachedSchedules = [];
   var fallbackSlotCode = "DAY1 AM IN";
   var loggedTodayMap = {};
@@ -333,15 +345,21 @@
   }
 
   function indexRoster(students) {
+    rosterList = students || [];
     rosterByKey = {};
     rosterCount = 0;
-    if (!students || !students.length) return;
-    for (var i = 0; i < students.length; i++) {
-      var s = students[i];
+    for (var i = 0; i < rosterList.length; i++) {
+      var s = rosterList[i];
       if (!s || !s.id) continue;
       rosterCount++;
       rosterByKey[String(s.id).toLowerCase()] = s;
-      if (s.rfid) rosterByKey[String(s.rfid).toLowerCase()] = s;
+      if (s.rfid) {
+        var alts = String(s.rfid).split(",");
+        for (var a = 0; a < alts.length; a++) {
+          var ak = alts[a].replace(/^\s+|\s+$/g, "").toLowerCase();
+          if (ak) rosterByKey[ak] = s;
+        }
+      }
     }
     document.getElementById("cacheInfo").textContent = "Roster: " + rosterCount + " cached";
   }
@@ -736,11 +754,21 @@
       if (!isContinuousMode()) stopLiveCam();
     }
 
-    // 0ms Local Roster Lookup (by Student ID or RFID)
+    // 0ms Local Roster Lookup (by Student ID or comma-separated Alt Barcode/QR/RFID)
     var student = rosterByKey[code.toLowerCase()] || null;
     var matchedId = student ? student.id : code;
     var studentName = student ? student.name : "Unregistered (" + code + ")";
     var courseYear = student ? student.courseYear : "N/A";
+
+    if (!student) {
+      pendingLinkBadCode = code;
+      document.getElementById("linkBadCode").textContent = code;
+      document.getElementById("linkSearch").value = "";
+      document.getElementById("linkCandidates").innerHTML = "";
+      document.getElementById("linkCard").style.display = "block";
+    } else {
+      closeLinkCard();
+    }
 
     var slotInfo = resolveActiveSlotLocal();
     var entryType = document.getElementById("typeSelect").value;
@@ -827,6 +855,62 @@
       updatePendingUI();
       if (doneCb) doneCb();
     });
+  }
+
+  function closeLinkCard() {
+    pendingLinkBadCode = "";
+    document.getElementById("linkCard").style.display = "none";
+  }
+
+  function renderMobileLinkList() {
+    var q = document.getElementById("linkSearch").value.replace(/^\s+|\s+$/g, "").toLowerCase();
+    var box = document.getElementById("linkCandidates");
+    if (q.length < 2) { box.innerHTML = ""; return; }
+    var html = "";
+    var shown = 0;
+    for (var i = 0; i < rosterList.length && shown < 6; i++) {
+      var s = rosterList[i];
+      if (s.name.toLowerCase().indexOf(q) >= 0 || s.id.toLowerCase().indexOf(q) >= 0) {
+        shown++;
+        html += '<button class="btn btn-sm" style="margin-bottom:5px;" onclick="bindMisprintedCode(\'' + s.id.replace(/'/g, "") + '\')">' +
+                  'Link to: ' + s.name + ' (' + s.id + ')' +
+                '</button>';
+      }
+    }
+    box.innerHTML = html || '<div style="font-size:11px; color:#93c5fd;">No student found.</div>';
+  }
+
+  function bindMisprintedCode(targetStudentId) {
+    var badCode = pendingLinkBadCode;
+    if (!badCode || !targetStudentId) return;
+    var student = rosterByKey[targetStudentId.toLowerCase()];
+    if (!student) return;
+
+    // 1. Update local iPhone cache immediately (works even offline!)
+    student.rfid = student.rfid ? (student.rfid + ", " + badCode) : badCode;
+    lsSet(LS_ROSTER, rosterList);
+    indexRoster(rosterList);
+
+    // 2. Fix the just-queued offline record to use the student's TRUE official ID & Name
+    for (var i = offlineQueue.length - 1; i >= 0; i--) {
+      if (offlineQueue[i].student_id === badCode) {
+        offlineQueue[i].student_id = student.id;
+        offlineQueue[i].student_name = student.name;
+        offlineQueue[i].course_year = student.courseYear;
+        break;
+      }
+    }
+    lsSet(LS_QUEUE, offlineQueue);
+    closeLinkCard();
+    showBigResult("✓ LINKED: " + student.name, "Code '" + badCode + "' bound to official ID " + student.id, "br-ok");
+
+    // 3. Push permanent alias update to Google Sheets
+    apiPost({
+      action: "linkStudentAltCode",
+      authPin: AUTH_PIN,
+      studentId: student.id,
+      altCode: badCode
+    }, function () {}, function () {});
   }
 
   function prependRecent(id, name, status) {
