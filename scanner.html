@@ -6,6 +6,7 @@
   <meta name="apple-mobile-web-app-capable" content="yes">
   <title>ScanLab Superadmin Scanner</title>
   <script src="https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@zxing/library@0.21.3/umd/index.min.js"></script>
   <style>
     * { box-sizing: border-box; margin: 0; padding: 0; font-family: -apple-system, Helvetica, Arial, sans-serif; }
     body { background: #050b24; color: #f8fafc; min-height: 100vh; padding-bottom: 24px; }
@@ -53,9 +54,13 @@
     }
     #camVideo { width: 100%; display: block; }
     .reticle {
-      position: absolute; top: 50%; left: 50%; width: 180px; height: 180px;
-      margin-left: -90px; margin-top: -90px; border: 3px solid #fde047;
+      position: absolute; top: 50%; left: 50%; width: 240px; height: 150px;
+      margin-left: -120px; margin-top: -75px; border: 3px solid #fde047;
       border-radius: 12px; pointer-events: none;
+    }
+    .reticle-line {
+      position: absolute; top: 50%; left: 8px; right: 8px; height: 2px;
+      background: rgba(239, 68, 68, 0.85);
     }
 
     .status-box {
@@ -120,15 +125,15 @@
       <div class="card">
         <div id="videoWrap" class="video-wrap">
           <video id="camVideo" autoplay playsinline webkit-playsinline muted></video>
-          <div class="reticle"></div>
+          <div class="reticle"><div class="reticle-line"></div></div>
         </div>
         <canvas id="workCanvas" style="display:none;"></canvas>
 
-        <button id="btnCamStart" class="btn btn-ok" onclick="startLiveCam()">Start Live QR Camera</button>
+        <button id="btnCamStart" class="btn btn-ok" onclick="startLiveCam()">Start Live QR &amp; Barcode Camera</button>
         <button id="btnCamStop" class="btn btn-red" style="display:none;" onclick="stopLiveCam()">Stop Camera</button>
 
         <label class="btn btn-sec" style="margin-bottom:10px;">
-          Snap Photo to Decode QR (Fallback)
+          Snap Photo to Decode QR / Barcode
           <input id="snapInput" class="hidden-file" type="file" accept="image/*" capture="environment" onchange="decodeFromPhoto(this)">
         </label>
 
@@ -163,6 +168,56 @@
   var sessionCount = 0;
   var recentItems = [];
   var audioCtx = null;
+  var zxingReader = null;
+  var zxingHints = null;
+
+  function getZxingReader() {
+    if (zxingReader) return zxingReader;
+    if (typeof ZXing === "undefined") return null;
+    try {
+      zxingReader = new ZXing.MultiFormatReader();
+      if (typeof Map !== "undefined" && ZXing.DecodeHintType && ZXing.BarcodeFormat) {
+        zxingHints = new Map();
+        zxingHints.set(ZXing.DecodeHintType.POSSIBLE_FORMATS, [
+          ZXing.BarcodeFormat.CODE_128,
+          ZXing.BarcodeFormat.CODE_39,
+          ZXing.BarcodeFormat.EAN_13,
+          ZXing.BarcodeFormat.EAN_8,
+          ZXing.BarcodeFormat.UPC_A,
+          ZXing.BarcodeFormat.ITF,
+          ZXing.BarcodeFormat.CODABAR,
+          ZXing.BarcodeFormat.QR_CODE
+        ]);
+        zxingHints.set(ZXing.DecodeHintType.TRY_HARDER, true);
+        zxingReader.setHints(zxingHints);
+      }
+      return zxingReader;
+    } catch (e) {
+      return null;
+    }
+  }
+
+  function decodeCanvasDual(canvas, ctx, w, h, tryBoth) {
+    // 1. Fast path: jsQR for QR codes (~15ms on iPhone 6)
+    try {
+      var imgData = ctx.getImageData(0, 0, w, h);
+      var qrRes = jsQR(imgData.data, w, h, { inversionAttempts: tryBoth ? "attemptBoth" : "dontInvert" });
+      if (qrRes && qrRes.data) return qrRes.data;
+    } catch (e) {}
+
+    // 2. 1D Barcode path: ZXing MultiFormatReader (Code 128, Code 39, EAN, UPC, etc.)
+    var reader = getZxingReader();
+    if (reader) {
+      try {
+        var lum = new ZXing.HTMLCanvasElementLuminanceSource(canvas);
+        var bin = new ZXing.BinaryBitmap(new ZXing.HybridBinarizer(lum));
+        var bcRes = reader.decode(bin, zxingHints);
+        if (bcRes && bcRes.getText) return bcRes.getText();
+        if (bcRes && bcRes.text) return bcRes.text;
+      } catch (e2) {}
+    }
+    return null;
+  }
 
   function apiPost(payload, onOk, onErr) {
     fetch(API_URL, {
@@ -259,8 +314,8 @@
       document.getElementById("videoWrap").style.display = "block";
       document.getElementById("btnCamStart").style.display = "none";
       document.getElementById("btnCamStop").style.display = "block";
-      setStatus("Camera active — point at Student ID QR", "st-ok");
-      scanTimer = setInterval(tickScan, 260);
+      setStatus("Camera active — align Student ID QR or Barcode", "st-ok");
+      scanTimer = setInterval(tickScan, 280);
     }).catch(function (err) {
       setStatus("Camera error (" + (err && err.name ? err.name : "blocked") + "). Tap Allow or use Snap Photo.", "st-warn");
     });
@@ -283,40 +338,40 @@
     var v = document.getElementById("camVideo");
     if (!v || v.readyState < 2 || !v.videoWidth) return;
 
+    // 480px width keeps 1D barcode bars sharp while staying smooth on iPhone 6
     var canvas = document.getElementById("workCanvas");
-    var w = 320;
+    var w = Math.min(480, v.videoWidth);
     var h = Math.round((v.videoHeight / v.videoWidth) * w);
     canvas.width = w; canvas.height = h;
     var ctx = canvas.getContext("2d");
     ctx.drawImage(v, 0, 0, w, h);
-    var imgData = ctx.getImageData(0, 0, w, h);
-    var result = jsQR(imgData.data, w, h, { inversionAttempts: "dontInvert" });
 
-    if (result && result.data) {
-      handleDecodedId(result.data);
+    var decoded = decodeCanvasDual(canvas, ctx, w, h, false);
+    if (decoded) {
+      handleDecodedId(decoded);
     }
   }
 
   function decodeFromPhoto(input) {
     var file = input.files && input.files[0];
     if (!file) return;
-    setStatus("Decoding QR photo...", "st-warn");
+    setStatus("Decoding QR / Barcode photo...", "st-warn");
     var reader = new FileReader();
     reader.onload = function (ev) {
       var img = new Image();
       img.onload = function () {
         var canvas = document.getElementById("workCanvas");
-        var ratio = Math.min(1, 640 / Math.max(img.width, img.height));
+        var ratio = Math.min(1, 800 / Math.max(img.width, img.height));
         var w = Math.round(img.width * ratio);
         var h = Math.round(img.height * ratio);
         canvas.width = w; canvas.height = h;
         var ctx = canvas.getContext("2d");
         ctx.drawImage(img, 0, 0, w, h);
-        var imgData = ctx.getImageData(0, 0, w, h);
-        var result = jsQR(imgData.data, w, h, { inversionAttempts: "attemptBoth" });
+
+        var decoded = decodeCanvasDual(canvas, ctx, w, h, true);
         input.value = "";
-        if (result && result.data) handleDecodedId(result.data);
-        else setStatus("No QR found in photo. Try again.", "st-err");
+        if (decoded) handleDecodedId(decoded);
+        else setStatus("No QR or Barcode found. Hold steady and try again.", "st-err");
       };
       img.src = ev.target.result;
     };
