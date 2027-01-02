@@ -139,6 +139,30 @@
       box-shadow: 0 14px 40px rgba(0,212,255,0.25);
     }
     .receipt h3 { color: var(--gold); font-size: 20px; font-weight: 900; letter-spacing: .05em; }
+    .receipt.not-enrolled {
+      border-color: #ef4444;
+      background: linear-gradient(160deg, rgba(127, 29, 29, 0.72), rgba(5, 11, 36, 0.95));
+      box-shadow: 0 14px 40px rgba(239, 68, 68, 0.35);
+    }
+    .receipt.not-enrolled h3 { color: #fca5a5; }
+    .enroll-warn-flash {
+      display: none;
+      margin: 10px 0 6px;
+      padding: 11px 12px;
+      border-radius: 10px;
+      background: #dc2626;
+      border: 2px solid #fecaca;
+      color: #ffffff;
+      font-size: 13px;
+      font-weight: 900;
+      line-height: 1.35;
+      letter-spacing: 0.02em;
+      animation: enrollPulse 0.9s ease-in-out infinite alternate;
+    }
+    @keyframes enrollPulse {
+      from { background: #dc2626; box-shadow: 0 0 6px rgba(239, 68, 68, 0.5); }
+      to   { background: #991b1b; box-shadow: 0 0 18px rgba(239, 68, 68, 0.9); }
+    }
 
     .kpi-grid { display: flex; flex-wrap: wrap; margin: 0 -4px 10px -4px; }
     .kpi { width: 50%; padding: 4px; }
@@ -228,7 +252,8 @@
       </div>
 
       <div id="receiptCard" class="receipt">
-        <h3>ATTENDANCE VERIFIED!</h3>
+        <h3 id="receiptHeading">ATTENDANCE VERIFIED!</h3>
+        <div id="receiptEnrollWarn" class="enroll-warn-flash"></div>
         <img id="receiptPhoto" class="selfie-preview" style="display:block;" alt="Verified">
         <div id="receiptName" style="font-size:19px; font-weight:900; color:#fff;"></div>
         <div id="receiptMeta" style="font-size:13px; color:#22d3ee; font-weight:800; margin-top:4px;"></div>
@@ -475,7 +500,22 @@
         return;
       }
       document.getElementById("step2Card").style.display = "none";
-      document.getElementById("receiptCard").style.display = "block";
+      const rcCard = document.getElementById("receiptCard");
+      const rcHead = document.getElementById("receiptHeading");
+      const rcWarn = document.getElementById("receiptEnrollWarn");
+      rcCard.style.display = "block";
+
+      if (res.enrolled === false) {
+        rcCard.className = "receipt not-enrolled";
+        rcHead.textContent = "LOGGED — NOT ENROLLED YET";
+        rcWarn.textContent = "⛔ " + (res.enrollmentWarning || "STUDENT NOT ENROLLED YET (FOR 2ND SEMESTER, AY 2026-2027)") + " — Your attendance is recorded & logged.";
+        rcWarn.style.display = "block";
+      } else {
+        rcCard.className = "receipt";
+        rcHead.textContent = "ATTENDANCE VERIFIED!";
+        rcWarn.style.display = "none";
+      }
+
       document.getElementById("receiptPhoto").src = selfieBase64;
       document.getElementById("receiptName").textContent = res.student.name;
       document.getElementById("receiptMeta").textContent = res.student.id + " • " + res.slot + " (" + res.status.toUpperCase() + ")";
@@ -492,7 +532,11 @@
     activeTicketId = ""; selfieBase64 = "";
     document.getElementById("selfiePreview").style.display = "none";
     document.getElementById("step2Card").style.display = "none";
-    document.getElementById("receiptCard").style.display = "none";
+    const rcCard = document.getElementById("receiptCard");
+    rcCard.style.display = "none";
+    rcCard.className = "receipt";
+    document.getElementById("receiptHeading").textContent = "ATTENDANCE VERIFIED!";
+    document.getElementById("receiptEnrollWarn").style.display = "none";
     document.getElementById("step1Card").style.display = "block";
     showAlert("step1Msg", "", "info");
     showAlert("step2Msg", "", "info");
